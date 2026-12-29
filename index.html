@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f1ea">
+<title>刷题 · 2027届高考政治选择题（40 套）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d3f6e'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff' font-family='serif'%3E政%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar" id="topbar">
+    <button class="icon-btn" id="backBtn" aria-label="返回" hidden>‹</button>
+    <div class="brand" id="brand">
+      <span class="brand-mark">政</span>
+      <span class="brand-text">刷题</span>
+    </div>
+    <div class="top-right" id="topRight"></div>
+  </header>
+
+  <main id="main">
+    <!-- ============ 首页 ============ -->
+    <section class="view" id="view-home">
+      <div class="hero">
+        <div class="hero-kicker">2027 届高考政治 · 江苏 28 套 + 名校联考 12 套</div>
+        <h1 class="hero-title">选择题刷题</h1>
+        <p class="hero-sub">611 道选择题 · 40 套卷 · 选完即出答案解析 · 错题自动记录在本机</p>
+        <div class="stats-grid">
+          <div class="stat"><b id="stDone">0</b><span>已做</span></div>
+          <div class="stat"><b id="stAcc">—</b><span>正确率</span></div>
+          <div class="stat"><b id="stWrong">0</b><span>错题本</span></div>
+          <div class="stat"><b id="stLeft">611</b><span>未做</span></div>
+        </div>
+        <div class="hero-actions">
+          <button class="btn primary" id="btnContinue">开始刷题</button>
+          <button class="btn" id="btnRandom">随机 20 题</button>
+          <button class="btn danger-ghost" id="btnWrongTop">错题本</button>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2>江苏 28 套</h2>
+        <span class="muted small" id="cntJS"></span>
+      </div>
+      <div class="set-grid" id="gridJS"></div>
+
+      <div class="section-head">
+        <h2>名校联考 12 套</h2>
+        <span class="muted small" id="cntMX"></span>
+      </div>
+      <div class="set-grid" id="gridMX"></div>
+
+      <div class="foot-actions">
+        <button class="linklike" id="btnClearWrong">清空错题本</button>
+        <span class="dot">·</span>
+        <button class="linklike" id="btnResetAll">清空全部记录</button>
+        <p class="muted small foot-note">所有记录只保存在这台设备的浏览器里，不会上传。</p>
+      </div>
+    </section>
+
+    <!-- ============ 刷题 ============ -->
+    <section class="view" id="view-quiz" hidden>
+      <div class="quiz-head">
+        <div class="quiz-title" id="quizTitle"></div>
+        <div class="quiz-meta"><span id="quizProgress"></span><span class="dot">·</span><span id="quizScore"></span></div>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="qcard" id="qcard"></div>
+      <div class="feedback" id="feedback" hidden></div>
+    </section>
+
+    <!-- ============ 错题本 ============ -->
+    <section class="view" id="view-wrong" hidden>
+      <div class="section-head wrong-head">
+        <h2>错题本 <span class="badge" id="wrongCount">0</span></h2>
+        <button class="btn primary small" id="btnReviewWrong" disabled>重做错题</button>
+      </div>
+      <p class="muted small wrong-tip">刷题时答错或点「不会」的题会自动进来。重做时答对，可点「已掌握，移出错题本」。</p>
+      <div class="wrong-list" id="wrongList"></div>
+    </section>
+  </main>
+
+  <!-- 底部答题栏 / 翻页栏 -->
+  <div class="answerbar" id="answerbar" hidden>
+    <div class="ab-row" id="abOptions">
+      <button class="opt" data-k="A"><b>A</b></button>
+      <button class="opt" data-k="B"><b>B</b></button>
+      <button class="opt" data-k="C"><b>C</b></button>
+      <button class="opt" data-k="D"><b>D</b></button>
+      <button class="skip" id="btnSkip">不会，看解析</button>
+    </div>
+    <div class="ab-row ab-nav" id="abNav" hidden>
+      <button class="btn" id="btnPrev">‹ 上一题</button>
+      <button class="btn primary" id="btnNext">下一题 ›</button>
+    </div>
+  </div>
+</div>
+
+<!-- 图片放大层 -->
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lb-bar">
+    <button class="lb-btn" id="lbZoom">放大</button>
+    <button class="lb-btn" id="lbClose">关闭</button>
+  </div>
+  <div class="lb-scroll" id="lbScroll"><img id="lbImg" alt="原卷图片"></div>
+</div>
+
+<!-- 确认框 -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-card">
+    <p id="modalText"></p>
+    <div class="modal-actions">
+      <button class="btn" id="modalCancel">取消</button>
+      <button class="btn danger" id="modalOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
