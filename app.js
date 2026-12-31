@@ -17,7 +17,7 @@
   SETS.forEach((s, i) => { SET_ORDER[s.id] = i; });
 
   const STORE_KEY = 'jzx_quiz_v1';
-  const DEFAULT_STATE = { res: {}, wrong: {}, last: null };
+  const DEFAULT_STATE = { res: {}, wrong: {}, last: null, excl: {}, hist: {} };
   let S = loadState();
 
   function loadState() {
@@ -28,12 +28,82 @@
       return {
         res: (o && o.res) || {},
         wrong: (o && o.wrong) || {},
-        last: (o && o.last) || null
+        last: (o && o.last) || null,
+        excl: (o && o.excl) || {},
+        hist: (o && o.hist) || {}
       };
     } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
   }
   function saveState() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* 私密模式忽略 */ }
+  }
+
+  /* ---------------- 选项标灰（长按排除） ---------------- */
+  function excludedSet(q) {
+    return new Set((S.excl && S.excl[q.id]) || []);
+  }
+  function isExcluded(q, k) {
+    return excludedSet(q).has(k);
+  }
+  function syncExcludedUI() {
+    const q = currentQ();
+    if (!q) return;
+    const set = excludedSet(q);
+    document.querySelectorAll('#qcard .opt-row').forEach(row => {
+      row.classList.toggle('excluded', set.has(row.dataset.k));
+    });
+    document.querySelectorAll('#abOptions .opt').forEach(b => {
+      b.classList.toggle('excluded', set.has(b.dataset.k));
+    });
+  }
+  function toggleExcludedCurrent(k) {
+    const q = currentQ();
+    if (!q || isAnswered(q)) return;
+    const arr = excludedSet(q);
+    if (arr.has(k)) {
+      arr.delete(k);
+      toast('已取消排除 ' + k);
+    } else {
+      arr.add(k);
+      toast('已排除 ' + k + '（长按恢复）');
+    }
+    if (arr.size) S.excl[q.id] = Array.from(arr).sort();
+    else delete S.excl[q.id];
+    saveState();
+    syncExcludedUI();
+  }
+  function bindLongPress(el, onLong) {
+    let timer = null, sx = 0, sy = 0;
+    const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+    const start = (x, y) => {
+      cancel(); sx = x; sy = y;
+      timer = setTimeout(() => {
+        timer = null; el._lp = true;
+        if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+        onLong();
+      }, 450);
+    };
+    const end = () => {
+      cancel();
+      if (el._lp) setTimeout(() => { el._lp = false; }, 500);
+    };
+    el.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0]; start(t.clientX, t.clientY);
+    }, { passive: true });
+    el.addEventListener('touchmove', e => {
+      const t = e.touches[0];
+      if (timer && (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10)) cancel();
+    }, { passive: true });
+    el.addEventListener('touchend', end, { passive: true });
+    el.addEventListener('touchcancel', () => { cancel(); el._lp = false; }, { passive: true });
+    el.addEventListener('mousedown', e => { if (e.button === 0) start(e.clientX, e.clientY); });
+    el.addEventListener('mousemove', e => {
+      if (timer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) cancel();
+    });
+    el.addEventListener('mouseup', end);
+    el.addEventListener('mouseleave', cancel);
+    el.addEventListener('contextmenu', e => e.preventDefault());
   }
 
   /* ---------------- DOM helpers ---------------- */
@@ -124,7 +194,13 @@
     h += '</div></div>';
     qcard.innerHTML = h;
     qcard.querySelectorAll('.opt-row').forEach(row => {
-      row.onclick = () => { if (!isAnswered(q)) submitAnswer(row.dataset.k); };
+      row.onclick = () => {
+        if (row._lp || isAnswered(q)) return;
+        const k = row.dataset.k;
+        if (isExcluded(q, k)) { toast('该选项已标灰排除，长按可恢复'); return; }
+        submitAnswer(k);
+      };
+      bindLongPress(row, () => toggleExcludedCurrent(row.dataset.k));
     });
     qcard.querySelectorAll('.stem-img img').forEach(img => {
       img.onclick = () => openLightbox(img.getAttribute('src'));
@@ -316,10 +392,16 @@
       opts.forEach(b => {
         b.disabled = false;
         b.className = 'opt';
-        b.onclick = () => submitAnswer(b.dataset.k);
+        b.onclick = () => {
+          if (b._lp) return;
+          const k = b.dataset.k;
+          if (isExcluded(q, k)) { toast('该选项已标灰排除，长按可恢复'); return; }
+          submitAnswer(k);
+        };
       });
       $('btnSkip').onclick = () => submitAnswer(null);
       $('btnSkip').disabled = false;
+      syncExcludedUI();
     }
 
     // 预加载下一题图片（仅图像题）
@@ -338,6 +420,11 @@
     const ok = pick === q.a;
     session.redo.delete(q.id);
     S.res[q.id] = { pick: pick, ok: ok, ts: Date.now() };
+    if (!S.hist) S.hist = {};
+    if (!S.hist[q.id]) S.hist[q.id] = [];
+    S.hist[q.id].push({ pick: pick, ok: ok, ts: Date.now() });
+    if (S.hist[q.id].length > 20) S.hist[q.id] = S.hist[q.id].slice(-20);
+    if (S.excl) delete S.excl[q.id];
     if (!ok) {
       const w = S.wrong[q.id];
       S.wrong[q.id] = { n: (w ? w.n : 0) + 1, ts: Date.now(), pick: pick };
@@ -345,6 +432,25 @@
     saveState();
     renderQuestion();
     renderAnswered(q, true);
+  }
+
+  function renderHistoryHTML(q) {
+    const all = (S.hist && S.hist[q.id]) || [];
+    const list = all.length ? all : (S.res[q.id] ? [{ pick: S.res[q.id].pick, ok: S.res[q.id].ok }] : []);
+    if (!list.length) return '';
+    const shown = list.slice(-8);
+    let h = '<div class="history-box"><div class="history-title">历史选项</div><div class="history-pills">';
+    shown.forEach((item, i) => {
+      const no = list.length - shown.length + i + 1;
+      const isLast = (list.length - shown.length + i) === list.length - 1;
+      const label = isLast ? '本次' : ('第' + no + '次');
+      const pick = item.pick ? ('选 ' + item.pick) : '不会';
+      const cls = item.ok ? 'ok' : 'bad';
+      const mark = item.ok ? '✓' : '✗';
+      h += '<span class="hist-pill ' + cls + '">' + label + '：' + pick + ' ' + mark + '</span>';
+    });
+    h += '</div></div>';
+    return h;
   }
 
   function renderAnswered(q, fresh) {
@@ -384,6 +490,8 @@
     if (inWrong && ok) html += '<button class="mini-btn green" id="btnMaster">已掌握，移出错题本</button>';
     html += '</span></div>';
 
+    html += renderHistoryHTML(q);
+
     if (q.type === 'text') {
       if (q.exp && q.exp.length) {
         html += '<div class="analysis-head">答案与解析</div><div class="exp-text">';
@@ -414,6 +522,8 @@
     const redo = $('btnRedo');
     if (redo) redo.onclick = () => {
       session.redo.add(q.id);
+      if (S.excl) delete S.excl[q.id];
+      saveState();
       renderQuestion();
       const card = $('qcard');
       if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -539,6 +649,9 @@
   $('btnReviewWrong').onclick = () => startReview(null);
   $('btnPrev').onclick = prevQuestion;
   $('btnNext').onclick = nextQuestion;
+  document.querySelectorAll('#abOptions .opt').forEach(b => {
+    bindLongPress(b, () => toggleExcludedCurrent(b.dataset.k));
+  });
   $('btnClearWrong').onclick = async () => {
     if (!Object.keys(S.wrong).length) { toast('错题本已经是空的'); return; }
     if (await confirmDialog('清空错题本？错题记录会全部删除，做题进度保留。')) {
@@ -571,7 +684,11 @@
     if (!isAnswered(q)) {
       const map = { a: 'A', b: 'B', c: 'C', d: 'D', '1': 'A', '2': 'B', '3': 'C', '4': 'D' };
       const pick = map[k.toLowerCase()];
-      if (pick) { e.preventDefault(); submitAnswer(pick); return; }
+      if (pick) {
+        e.preventDefault();
+        if (isExcluded(q, pick)) { toast('该选项已标灰排除，长按可恢复'); return; }
+        submitAnswer(pick); return;
+      }
       if (k === ' ' || k === 'Enter') { e.preventDefault(); submitAnswer(null); }
     } else {
       if (k === 'ArrowRight' || k === 'Enter') { e.preventDefault(); nextQuestion(); }
