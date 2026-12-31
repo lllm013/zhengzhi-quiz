@@ -17,7 +17,7 @@
   SETS.forEach((s, i) => { SET_ORDER[s.id] = i; });
 
   const STORE_KEY = 'jzx_quiz_v1';
-  const DEFAULT_STATE = { res: {}, wrong: {}, last: null, excl: {}, hist: {} };
+  const DEFAULT_STATE = { res: {}, wrong: {}, last: null, excl: {}, hist: {}, notes: {} };
   let S = loadState();
 
   function loadState() {
@@ -30,7 +30,8 @@
         wrong: (o && o.wrong) || {},
         last: (o && o.last) || null,
         excl: (o && o.excl) || {},
-        hist: (o && o.hist) || {}
+        hist: (o && o.hist) || {},
+        notes: (o && o.notes) || {}
       };
     } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
   }
@@ -114,7 +115,7 @@
     if (html !== undefined) n.innerHTML = html;
     return n;
   };
-  const views = { home: $('view-home'), quiz: $('view-quiz'), wrong: $('view-wrong') };
+  const views = { home: $('view-home'), quiz: $('view-quiz'), wrong: $('view-wrong'), notes: $('view-notes') };
   function showView(name) {
     Object.keys(views).forEach(k => { views[k].hidden = (k !== name); });
   }
@@ -249,6 +250,8 @@
     }
     const ts = SET_BY_ID[targetSet];
     $('btnContinue').textContent = st.done === TOTAL ? '再刷一遍' : `继续：${targetSet} ${ts.short}`;
+    const noteCnt = Object.keys(S.notes || {}).filter(id => (S.notes[id] || '').trim()).length;
+    $('btnNotesTop').textContent = noteCnt ? `笔记 (${noteCnt})` : '笔记';
 
     renderSetGroup('js', $('gridJS'));
     renderSetGroup('mx', $('gridMX'));
@@ -280,6 +283,8 @@
     }
     if (h === '#random') { beginRandom(20); return; }
     if (h === '#wrong') { renderWrongList(); return; }
+    if (h === '#notes') { renderNotesList(); return; }
+    if (h.indexOf('#note/') === 0) { openQuestionById(decodeURIComponent(h.slice(6))); return; }
     if (h === '#review') { beginWrongReview(window.__reviewStart || null); return; }
     renderHome();
   }
@@ -337,6 +342,7 @@
     // 标题与进度
     if (session.mode === 'set') $('quizTitle').textContent = `${q.s} ${qs.short} · 选择题`;
     else if (session.mode === 'random') $('quizTitle').textContent = '随机刷题';
+    else if (session.mode === 'note') $('quizTitle').textContent = `${q.s} ${qs.short} · 原题`;
     else $('quizTitle').textContent = '错题重做';
 
     $('quizProgress').textContent = `第 ${session.idx + 1} / ${session.deck.length} 题`;
@@ -461,7 +467,7 @@
     $('abNav').hidden = false;
     $('btnPrev').disabled = session.idx === 0;
     const last = session.idx === session.deck.length - 1;
-    $('btnNext').textContent = last ? '完成本组 ✓' : '下一题 ›';
+    $('btnNext').textContent = session.mode === 'note' ? '返回笔记' : (last ? '完成本组 ✓' : '下一题 ›');
 
     const fb = $('feedback');
     fb.hidden = false;
@@ -506,6 +512,7 @@
         html += `<div class="eimg"><img src="${src}" alt="${q.s} 第${q.n}题 答案与解析"></div>`;
       });
     }
+    html += renderNoteBoxHTML(q);
     fb.innerHTML = html;
 
     if (q.type === 'text') {
@@ -537,11 +544,99 @@
       if (fresh) { /* no-op */ }
     };
 
+    bindNoteBox(q);
+
     if (fresh) {
       requestAnimationFrame(() => {
         fb.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     }
+  }
+
+  /* ---------------- 笔记 ---------------- */
+  function renderNoteBoxHTML(q) {
+    return '<div class="note-box">' +
+      '<div class="note-head"><span class="note-title">我的笔记</span><span class="note-hint">记下这题相关的知识点 / 易错点，保存在本机</span></div>' +
+      '<textarea id="noteInput" class="note-input" rows="3" placeholder="在这里写这题相关的知识点…"></textarea>' +
+      '<div class="note-foot"><button class="mini-btn navy" id="btnSaveNote">保存笔记</button><span class="note-status" id="noteStatus"></span></div>' +
+      '</div>';
+  }
+  function saveNoteText(qid, text) {
+    if (!S.notes) S.notes = {};
+    const t = String(text || '').replace(/\r\n/g, '\n').trim();
+    if (t) S.notes[qid] = t; else delete S.notes[qid];
+    saveState();
+  }
+  function bindNoteBox(q) {
+    const input = $('noteInput');
+    if (!input) return;
+    const status = $('noteStatus');
+    input.value = (S.notes && S.notes[q.id]) || '';
+    let timer = null;
+    const doSave = (msg) => {
+      saveNoteText(q.id, input.value);
+      if (status) status.textContent = msg;
+    };
+    input.addEventListener('input', () => {
+      if (status) status.textContent = '未保存…';
+      clearTimeout(timer);
+      timer = setTimeout(() => doSave('已自动保存 ✓'), 700);
+    });
+    input.addEventListener('blur', () => {
+      clearTimeout(timer);
+      doSave('已保存 ✓');
+    });
+    const btn = $('btnSaveNote');
+    if (btn) btn.onclick = () => { clearTimeout(timer); doSave('已保存 ✓'); toast('笔记已保存'); };
+  }
+  function openQuestionById(id) {
+    const q = BY_ID[id];
+    if (!q) { navTo('#notes'); return; }
+    session = { mode: 'note', set: q.s, deck: [id], idx: 0, redo: new Set() };
+    showQuizView();
+    renderQuestion({ scrollTop: true });
+  }
+  function openQuestionFromNote(id) {
+    navTo('#note/' + encodeURIComponent(id));
+  }
+  function renderNotesList() {
+    showView('notes');
+    $('backBtn').hidden = false;
+    $('answerbar').hidden = true;
+    $('topRight').textContent = '';
+    const notes = S.notes || {};
+    const ids = Object.keys(notes).filter(id => BY_ID[id] && (notes[id] || '').trim());
+    ids.sort((a, b) => (SET_ORDER[BY_ID[a].s] - SET_ORDER[BY_ID[b].s]) || (BY_ID[a].n - BY_ID[b].n));
+    $('noteCount').textContent = ids.length;
+    const list = $('noteList');
+    list.innerHTML = '';
+    if (!ids.length) {
+      list.appendChild(el('div', 'empty', '<b>还没有笔记</b>做完题后，在解析下方写下这题的知识点，就会汇总到这里。'));
+      return;
+    }
+    ids.forEach(id => {
+      const q = BY_ID[id];
+      const s = SET_BY_ID[q.s];
+      const text = notes[id];
+      const item = el('div', 'note-item');
+      const main = el('div', 'note-main');
+      main.innerHTML =
+        '<div class="note-item-title">' + esc(q.s) + ' · 第 ' + q.n + ' 题<span>' + esc(s.short) + '</span></div>' +
+        '<div class="note-item-text">' + esc(text) + '</div>';
+      main.onclick = () => openQuestionFromNote(id);
+      const actions = el('div', 'note-actions');
+      const b1 = el('button', 'mini-btn navy', '查看原题');
+      b1.onclick = () => openQuestionFromNote(id);
+      const b2 = el('button', 'mini-btn', '删除');
+      b2.onclick = async () => {
+        if (await confirmDialog('删除这条笔记？')) {
+          delete S.notes[id]; saveState(); renderNotesList(); toast('笔记已删除');
+        }
+      };
+      actions.appendChild(b1); actions.appendChild(b2);
+      item.appendChild(main); item.appendChild(actions);
+      list.appendChild(item);
+    });
   }
 
   /* ---------------- 翻页 ---------------- */
@@ -561,6 +656,7 @@
     renderQuestion({ scrollTop: true });
   }
   function finishSession() {
+    if (session.mode === 'note') { navTo('#notes'); return; }
     if (session.mode === 'set') {
       const st = setStats(session.set);
       if (st.done >= st.total) toast(`${session.set} 已全部完成 · 对 ${st.ok} / ${st.total}`);
@@ -646,6 +742,7 @@
   };
   $('btnRandom').onclick = () => navTo('#random');
   $('btnWrongTop').onclick = () => navTo('#wrong');
+  $('btnNotesTop').onclick = () => navTo('#notes');
   $('btnReviewWrong').onclick = () => startReview(null);
   $('btnPrev').onclick = prevQuestion;
   $('btnNext').onclick = nextQuestion;
@@ -659,7 +756,7 @@
     }
   };
   $('btnResetAll').onclick = async () => {
-    if (await confirmDialog('清空全部记录？做题进度、正确率、错题本都会删除，且无法恢复。')) {
+    if (await confirmDialog('清空全部记录？做题进度、正确率、错题本、笔记都会删除，且无法恢复。')) {
       S = JSON.parse(JSON.stringify(DEFAULT_STATE)); saveState();
       navTo('#home'); renderHome(); toast('已清空全部记录');
     }

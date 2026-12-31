@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f4f1ea">
 <title>刷题 · 2027届高考政治选择题（51 套）</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d3f6e'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff' font-family='serif'%3E政%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20261231">
+<link rel="stylesheet" href="style.css?v=20261231b">
 </head>
 <body>
 <div id="app">
@@ -38,6 +38,7 @@
           <button class="btn primary" id="btnContinue">开始刷题</button>
           <button class="btn" id="btnRandom">随机 20 题</button>
           <button class="btn danger-ghost" id="btnWrongTop">错题本</button>
+          <button class="btn" id="btnNotesTop">笔记</button>
         </div>
       </div>
 
@@ -88,6 +89,15 @@
       <p class="muted small wrong-tip">刷题时答错或点「不会」的题会自动进来。重做时答对，可点「已掌握，移出错题本」。</p>
       <div class="wrong-list" id="wrongList"></div>
     </section>
+
+    <!-- ============ 笔记 ============ -->
+    <section class="view" id="view-notes" hidden>
+      <div class="section-head notes-head">
+        <h2>笔记 <span class="badge" id="noteCount">0</span></h2>
+      </div>
+      <p class="muted small notes-tip">做题后在解析下面写的知识点会汇总在这里，点一条可以回到原题查看。</p>
+      <div class="notes-list" id="noteList"></div>
+    </section>
   </main>
 
   <!-- 底部答题栏 / 翻页栏 -->
@@ -128,7 +138,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="data.js?v=20261231"></script>
-<script src="app.js?v=20261231"></script>
+<script src="data.js?v=20261231b"></script>
+<script src="app.js?v=20261231b"></script>
 </body>
 </html>
