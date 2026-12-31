@@ -87,12 +87,8 @@ main{max-width:880px;margin:0 auto;padding:16px 16px 150px}
 .stat span{font-size:12px;color:var(--muted);letter-spacing:.04em}
 .hero-actions{display:flex;flex-wrap:wrap;gap:10px}
 
-/* ---------- 刷题轮次 ---------- */
-.round-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
-.round-badge{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--navy);color:#fff;font-size:13px;font-weight:700;letter-spacing:.04em}
-.round-log{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
-.round-log:empty{display:none}
-.round-pill{font-size:12px;padding:3px 9px;border-radius:999px;border:1px dashed var(--line);background:#faf7f0;color:#5f594c;font-variant-numeric:tabular-nums}
+.quiz-head-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.set-run-tag{font-size:11.5px;padding:1px 7px;border-radius:999px;background:var(--navy-soft);color:var(--navy);font-weight:700;white-space:nowrap}
 
 /* ---------- 按钮 ---------- */
 .btn{

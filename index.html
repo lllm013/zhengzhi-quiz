@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f4f1ea">
 <title>刷题 · 2027届高考政治选择题（51 套）</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d3f6e'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff' font-family='serif'%3E政%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20261231c">
+<link rel="stylesheet" href="style.css?v=20261231d">
 </head>
 <body>
 <div id="app">
@@ -33,11 +33,6 @@
           <div class="stat"><b id="stAcc">—</b><span>正确率</span></div>
           <div class="stat"><b id="stWrong">0</b><span>错题本</span></div>
           <div class="stat"><b id="stLeft">789</b><span>未做</span></div>
-        </div>
-        <div class="round-bar">
-          <span class="round-badge" id="roundBadge">第 1 刷</span>
-          <button class="mini-btn navy" id="btnNewRound">开始第 2 刷</button>
-          <div class="round-log" id="roundLog"></div>
         </div>
         <div class="hero-actions">
           <button class="btn primary" id="btnContinue">开始刷题</button>
@@ -76,7 +71,7 @@
     <!-- ============ 刷题 ============ -->
     <section class="view" id="view-quiz" hidden>
       <div class="quiz-head">
-        <div class="quiz-title" id="quizTitle"></div>
+        <div class="quiz-head-row"><div class="quiz-title" id="quizTitle"></div><button class="mini-btn navy" id="btnRedoSet" hidden>重刷本套</button></div>
         <div class="quiz-meta"><span id="quizProgress"></span><span class="dot">·</span><span id="quizScore"></span></div>
         <div class="chips" id="chips"></div>
       </div>
@@ -143,7 +138,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="data.js?v=20261231c"></script>
-<script src="app.js?v=20261231c"></script>
+<script src="data.js?v=20261231d"></script>
+<script src="app.js?v=20261231d"></script>
 </body>
 </html>
