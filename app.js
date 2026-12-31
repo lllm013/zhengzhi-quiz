@@ -134,7 +134,7 @@
   /* ---------------- 套卷卡片 ---------------- */
   function renderSetGroup(group, grid) {
     grid.innerHTML = '';
-    SETS.filter(s => (group === 'mx' ? s.group === 'mx' : s.group !== 'mx')).forEach(s => {
+    SETS.filter(s => (s.group || 'js') === group).forEach(s => {
       const stt = setStats(s.id);
       const card = el('div', 'set-card' + (stt.done === s.count ? ' done' : ''));
       card.setAttribute('role', 'button');
@@ -176,10 +176,13 @@
 
     renderSetGroup('js', $('gridJS'));
     renderSetGroup('mx', $('gridMX'));
-    const jsSets = SETS.filter(x => x.group !== 'mx');
+    renderSetGroup('dec', $('gridDEC'));
+    const jsSets = SETS.filter(x => (x.group || 'js') === 'js');
     const mxSets = SETS.filter(x => x.group === 'mx');
+    const decSets = SETS.filter(x => x.group === 'dec');
     $('cntJS').textContent = `A01–E28 · ${jsSets.reduce((a, x) => a + x.count, 0)} 题 · 原卷图像解析`;
     $('cntMX').textContent = `M01–M12 · ${mxSets.reduce((a, x) => a + x.count, 0)} 题 · 文字解析`;
+    $('cntDEC').textContent = `N01–N11 · ${decSets.reduce((a, x) => a + x.count, 0)} 题 · 12月新题文字解析`;
   }
 
   /* ---------------- 路由 ---------------- */
