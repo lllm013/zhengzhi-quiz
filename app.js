@@ -17,7 +17,7 @@
   SETS.forEach((s, i) => { SET_ORDER[s.id] = i; });
 
   const STORE_KEY = 'jzx_quiz_v1';
-  const DEFAULT_STATE = { res: {}, wrong: {}, last: null, excl: {}, hist: {}, notes: {} };
+  const DEFAULT_STATE = { res: {}, wrong: {}, last: null, excl: {}, hist: {}, notes: {}, round: 1, rounds: [] };
   let S = loadState();
 
   function loadState() {
@@ -31,7 +31,9 @@
         last: (o && o.last) || null,
         excl: (o && o.excl) || {},
         hist: (o && o.hist) || {},
-        notes: (o && o.notes) || {}
+        notes: (o && o.notes) || {},
+        round: (o && o.round) || 1,
+        rounds: (o && o.rounds) || []
       };
     } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
   }
@@ -229,6 +231,45 @@
     });
   }
 
+  /* ---------------- 刷题轮次 ---------------- */
+  function renderRoundUI(st) {
+    const r = S.round || 1;
+    const badge = $('roundBadge');
+    if (badge) badge.textContent = '第 ' + r + ' 刷';
+    const btn = $('btnNewRound');
+    if (btn) {
+      btn.textContent = '开始第 ' + (r + 1) + ' 刷';
+      btn.disabled = !st || st.done === 0;
+    }
+    const log = $('roundLog');
+    if (!log) return;
+    log.innerHTML = '';
+    const rounds = (S.rounds || []).slice().reverse();
+    rounds.forEach(item => {
+      const total = item.done || 0;
+      const ok = item.ok || 0;
+      const pct = total ? Math.round(ok * 100 / total) : 0;
+      const pill = el('span', 'round-pill',
+        '第 ' + item.round + ' 刷：做了 ' + total + ' 题，对 ' + ok + ' 题（' + pct + '%）');
+      log.appendChild(pill);
+    });
+  }
+  async function startNewRound() {
+    const st = stats();
+    const r = S.round || 1;
+    if (!st.done) { toast('这一刷还没有做题记录'); return; }
+    if (!(await confirmDialog('开始第 ' + (r + 1) + ' 刷？第 ' + r + ' 刷的记录会归档保存，错题本和笔记保留，新一刷从第 1 题开始。'))) return;
+    S.rounds = S.rounds || [];
+    S.rounds.push({ round: r, ts: Date.now(), done: st.done, ok: st.ok, acc: st.acc, res: JSON.parse(JSON.stringify(S.res)) });
+    S.round = r + 1;
+    S.res = {};
+    S.excl = {};
+    S.last = null;
+    saveState();
+    renderHome();
+    toast('已进入第 ' + S.round + ' 刷');
+  }
+
   /* ---------------- 首页 ---------------- */
   function renderHome() {
     showView('home');
@@ -240,6 +281,7 @@
     $('stAcc').textContent = st.acc === null ? '—' : st.acc + '%';
     $('stWrong').textContent = st.wrong;
     $('stLeft').textContent = st.left;
+    renderRoundUI(st);
 
     // 继续按钮：上次的套卷 → 否则第一个没做完的套卷
     let targetSet = null;
@@ -345,7 +387,9 @@
     else if (session.mode === 'note') $('quizTitle').textContent = `${q.s} ${qs.short} · 原题`;
     else $('quizTitle').textContent = '错题重做';
 
-    $('quizProgress').textContent = `第 ${session.idx + 1} / ${session.deck.length} 题`;
+    $('quizProgress').textContent = session.mode === 'note'
+      ? `第 ${session.idx + 1} / ${session.deck.length} 题`
+      : `第 ${S.round || 1} 刷 · 第 ${session.idx + 1} / ${session.deck.length} 题`;
     let deckDone = 0, deckOk = 0;
     session.deck.forEach(id => { if (session.redo.has(id)) return; const r = S.res[id]; if (r) { deckDone++; if (r.ok) deckOk++; } });
     $('quizScore').textContent = `已答 ${deckDone} 题 · 对 ${deckOk} 题`;
@@ -428,7 +472,7 @@
     S.res[q.id] = { pick: pick, ok: ok, ts: Date.now() };
     if (!S.hist) S.hist = {};
     if (!S.hist[q.id]) S.hist[q.id] = [];
-    S.hist[q.id].push({ pick: pick, ok: ok, ts: Date.now() });
+    S.hist[q.id].push({ pick: pick, ok: ok, ts: Date.now(), r: S.round || 1 });
     if (S.hist[q.id].length > 20) S.hist[q.id] = S.hist[q.id].slice(-20);
     if (S.excl) delete S.excl[q.id];
     if (!ok) {
@@ -446,10 +490,15 @@
     if (!list.length) return '';
     const shown = list.slice(-8);
     let h = '<div class="history-box"><div class="history-title">历史选项</div><div class="history-pills">';
+    const roundSeen = {};
     shown.forEach((item, i) => {
-      const no = list.length - shown.length + i + 1;
+      const r = item.r || 1;
+      roundSeen[r] = (roundSeen[r] || 0) + 1;
+      const ord = roundSeen[r];
       const isLast = (list.length - shown.length + i) === list.length - 1;
-      const label = isLast ? '本次' : ('第' + no + '次');
+      let label;
+      if (isLast) label = '本次·第' + r + '刷';
+      else label = '第' + r + '刷' + (ord > 1 ? '第' + ord + '次' : '');
       const pick = item.pick ? ('选 ' + item.pick) : '不会';
       const cls = item.ok ? 'ok' : 'bad';
       const mark = item.ok ? '✓' : '✗';
@@ -743,6 +792,7 @@
   $('btnRandom').onclick = () => navTo('#random');
   $('btnWrongTop').onclick = () => navTo('#wrong');
   $('btnNotesTop').onclick = () => navTo('#notes');
+  $('btnNewRound').onclick = startNewRound;
   $('btnReviewWrong').onclick = () => startReview(null);
   $('btnPrev').onclick = prevQuestion;
   $('btnNext').onclick = nextQuestion;
@@ -756,7 +806,7 @@
     }
   };
   $('btnResetAll').onclick = async () => {
-    if (await confirmDialog('清空全部记录？做题进度、正确率、错题本、笔记都会删除，且无法恢复。')) {
+    if (await confirmDialog('清空全部记录？做题进度、正确率、错题本、笔记、刷题轮次归档都会删除，且无法恢复。')) {
       S = JSON.parse(JSON.stringify(DEFAULT_STATE)); saveState();
       navTo('#home'); renderHome(); toast('已清空全部记录');
     }
