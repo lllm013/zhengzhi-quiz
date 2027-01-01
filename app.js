@@ -643,6 +643,69 @@
   function openQuestionFromNote(id) {
     navTo('#note/' + encodeURIComponent(id));
   }
+
+  /* ---------------- 笔记导出 ---------------- */
+  function exportableNotes() {
+    const notes = S.notes || {};
+    const ids = Object.keys(notes).filter(id => BY_ID[id] && (notes[id] || '').trim());
+    ids.sort((a, b) => (SET_ORDER[BY_ID[a].s] - SET_ORDER[BY_ID[b].s]) || (BY_ID[a].n - BY_ID[b].n));
+    return ids;
+  }
+  function buildNotesText() {
+    const ids = exportableNotes();
+    if (!ids.length) return '';
+    const lines = ['【政治刷题笔记】共 ' + ids.length + ' 条', ''];
+    ids.forEach(id => {
+      const q = BY_ID[id], s = SET_BY_ID[q.s];
+      lines.push(q.s + ' ' + (s ? s.short : '') + ' · 第 ' + q.n + ' 题');
+      lines.push((S.notes[id] || '').trim());
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+  function legacyCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  async function copyAllNotes() {
+    const text = buildNotesText();
+    if (!text) { toast('还没有笔记，先写几条再导出'); return; }
+    let ok = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; }
+    }
+    if (!ok) ok = legacyCopy(text);
+    if (ok) toast('已复制全部笔记（' + exportableNotes().length + ' 条），去粘贴即可');
+    else {
+      const dlg = $('exportDlg');
+      $('exportText').value = text;
+      dlg.hidden = false;
+      $('exportText').focus();
+      $('exportText').select();
+    }
+  }
+  function downloadNotes() {
+    const text = buildNotesText();
+    if (!text) { toast('还没有笔记，先写几条再导出'); return; }
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const name = '政治刷题笔记_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.txt';
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 600);
+    toast('已导出 ' + name);
+  }
   function renderNotesList() {
     showView('notes');
     $('backBtn').hidden = false;
@@ -787,6 +850,11 @@
   $('btnRandom').onclick = () => navTo('#random');
   $('btnWrongTop').onclick = () => navTo('#wrong');
   $('btnNotesTop').onclick = () => navTo('#notes');
+  $('btnExportNotes').onclick = copyAllNotes;
+  $('btnDownloadNotes').onclick = downloadNotes;
+  $('exportSelectAll').onclick = () => { const t = $('exportText'); t.focus(); t.select(); };
+  $('exportClose').onclick = () => { $('exportDlg').hidden = true; };
+  $('exportDlg').onclick = e => { if (e.target === $('exportDlg')) $('exportDlg').hidden = true; };
   $('btnReviewWrong').onclick = () => startReview(null);
   $('btnPrev').onclick = prevQuestion;
   $('btnNext').onclick = nextQuestion;

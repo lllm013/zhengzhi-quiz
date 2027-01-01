@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f4f1ea">
 <title>刷题 · 2027届高考政治选择题（57 套）</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d3f6e'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff' font-family='serif'%3E政%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20270101a">
+<link rel="stylesheet" href="style.css?v=20270101b">
 </head>
 <body>
 <div id="app">
@@ -94,8 +94,12 @@
     <section class="view" id="view-notes" hidden>
       <div class="section-head notes-head">
         <h2>笔记 <span class="badge" id="noteCount">0</span></h2>
+        <span class="notes-actions">
+          <button class="mini-btn navy" id="btnExportNotes">一键复制全部笔记</button>
+          <button class="mini-btn" id="btnDownloadNotes">下载 .txt</button>
+        </span>
       </div>
-      <p class="muted small notes-tip">做题后在解析下面写的知识点会汇总在这里，点一条可以回到原题查看。</p>
+      <p class="muted small notes-tip">做题后在解析下面写的知识点会汇总在这里，点一条可以回到原题查看；右上角可一键复制全部笔记内容。</p>
       <div class="notes-list" id="noteList"></div>
     </section>
   </main>
@@ -126,6 +130,17 @@
 </div>
 
 <!-- 确认框 -->
+<div class="modal" id="exportDlg" hidden>
+  <div class="modal-card export-card">
+    <p class="export-title">自动复制没有成功，请点“全选”后手动复制：</p>
+    <textarea id="exportText" class="export-text" readonly></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="exportSelectAll">全选</button>
+      <button class="btn primary" id="exportClose">关闭</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="modal" hidden>
   <div class="modal-card">
     <p id="modalText"></p>
@@ -138,7 +153,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="data.js?v=20270101a"></script>
-<script src="app.js?v=20270101a"></script>
+<script src="data.js?v=20270101b"></script>
+<script src="app.js?v=20270101b"></script>
 </body>
 </html>
