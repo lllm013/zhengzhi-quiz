@@ -36,8 +36,49 @@
       };
     } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
   }
+  const NOTES_BAK_KEY = 'jzx_quiz_v1_notes_bak';
   function saveState() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* 私密模式忽略 */ }
+    try {
+      const next = JSON.stringify(S);
+      const prev = localStorage.getItem(STORE_KEY);
+      if (prev && prev !== next) {
+        try {
+          const po = JSON.parse(prev);
+          const pn = (po && po.notes) || {};
+          const nn = (S && S.notes) || {};
+          const pCnt = Object.keys(pn).filter(k => (pn[k] || '').trim()).length;
+          if (pCnt && JSON.stringify(pn) !== JSON.stringify(nn)) {
+            let arr = JSON.parse(localStorage.getItem(NOTES_BAK_KEY) || '[]');
+            if (!Array.isArray(arr)) arr = [];
+            const last = arr[arr.length - 1];
+            if (!last || JSON.stringify(last.notes) !== JSON.stringify(pn)) {
+              arr.push({ ts: Date.now(), notes: pn });
+              if (arr.length > 4) arr = arr.slice(-4);
+              localStorage.setItem(NOTES_BAK_KEY, JSON.stringify(arr));
+            }
+          }
+        } catch (e) {}
+      }
+      localStorage.setItem(STORE_KEY, next);
+    } catch (e) { /* 私密模式忽略 */ }
+  }
+  function restoreNotesIfEmpty() {
+    try {
+      const cur = Object.keys(S.notes || {}).filter(k => (S.notes[k] || '').trim()).length;
+      if (cur) return 0;
+      const arr = JSON.parse(localStorage.getItem(NOTES_BAK_KEY) || '[]');
+      if (!Array.isArray(arr) || !arr.length) return 0;
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const n = (arr[i] && arr[i].notes) || {};
+        const ids = Object.keys(n).filter(k => (n[k] || '').trim());
+        if (ids.length) {
+          S.notes = n;
+          try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {}
+          return ids.length;
+        }
+      }
+    } catch (e) {}
+    return 0;
   }
 
   /* ---------------- 选项标灰（长按排除） ---------------- */
@@ -644,6 +685,42 @@
     navTo('#note/' + encodeURIComponent(id));
   }
 
+  /* ---------------- 全部数据备份 ---------------- */
+  function exportAllData() {
+    const payload = { app: 'zhengzhi-quiz', version: 1, exportedAt: new Date().toISOString(), state: S };
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const name = '政治刷题备份_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.json';
+    const blob = new Blob([JSON.stringify(payload, null, 1)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 600);
+    toast('已导出全部数据备份：' + name);
+  }
+  function importAllData(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const o = JSON.parse(String(reader.result || ''));
+        const st = (o && o.state) || o;
+        if (!st || typeof st !== 'object' || (!st.res && !st.notes && !st.wrong && !st.runs)) throw new Error('bad');
+        const ok = await confirmDialog('导入备份会覆盖当前做题进度、错题本和笔记，确定继续？');
+        if (!ok) return;
+        S = JSON.parse(JSON.stringify({
+          res: st.res || {}, wrong: st.wrong || {}, last: st.last || null,
+          excl: st.excl || {}, hist: st.hist || {}, notes: st.notes || {}, runs: st.runs || {}
+        }));
+        saveState();
+        navTo('#home'); renderHome();
+        toast('已导入备份：笔记 ' + Object.keys(S.notes || {}).length + ' 条');
+      } catch (e) { toast('文件格式不对，无法导入'); }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
   /* ---------------- 笔记导出 ---------------- */
   function exportableNotes() {
     const notes = S.notes || {};
@@ -861,6 +938,9 @@
   document.querySelectorAll('#abOptions .opt').forEach(b => {
     bindLongPress(b, () => toggleExcludedCurrent(b.dataset.k));
   });
+  $('btnExportAll').onclick = exportAllData;
+  $('btnImportAll').onclick = () => { const f = $('importFile'); f.value = ''; f.click(); };
+  $('importFile').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) importAllData(f); };
   $('btnClearWrong').onclick = async () => {
     if (!Object.keys(S.wrong).length) { toast('错题本已经是空的'); return; }
     if (await confirmDialog('清空错题本？错题记录会全部删除，做题进度保留。')) {
@@ -907,5 +987,7 @@
   });
 
   /* ---------------- 启动 ---------------- */
+  const __restoredNotes = restoreNotesIfEmpty();
+  if (__restoredNotes) setTimeout(() => toast('已从本机自动备份恢复 ' + __restoredNotes + ' 条笔记'), 500);
   handleRoute();
 })();
